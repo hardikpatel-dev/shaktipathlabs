@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Shaktipathlabs · Image Generator (Puter.js)</title>
+  <script src="https://js.puter.com/v2/"></script>
+  <style>
+    :root {
+      --brand: #c81c24;
+      --brand-deep: #820c12;
+      --bg: #fdfaf6;
+      --ink: #220e0c;
+      --muted: #704c46;
+      --border: #ecdcd7;
+      --accent: #eaa810;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 40px 24px;
+      max-width: 1100px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 36px; margin: 0 0 8px; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin: 0 0 32px; max-width: 600px; line-height: 1.5; }
+    .controls {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 32px;
+      padding: 24px; background: white; border: 1px solid var(--border); border-radius: 16px;
+    }
+    select, button {
+      font: inherit;
+      padding: 12px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: white;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--brand);
+      color: white;
+      border-color: var(--brand);
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--brand-deep); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .card .preview {
+      aspect-ratio: 4/3;
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 13px;
+    }
+    .card img { width: 100%; height: 100%; object-fit: cover; }
+    .card .meta { padding: 12px 16px; }
+    .card .filename { font-family: monospace; font-size: 12px; color: var(--muted); }
+    .card .name { font-weight: 600; margin: 2px 0 8px; }
+    .card .actions { display: flex; gap: 8px; }
+    .card .actions a, .card .actions button {
+      flex: 1; text-align: center; padding: 8px; font-size: 12px;
+      text-decoration: none; color: var(--ink); border-radius: 8px;
+      border: 1px solid var(--border); background: white; cursor: pointer;
+    }
+    .card .actions a.dl { background: var(--brand); color: white; border-color: var(--brand); font-weight: 500; }
+    .status {
+      padding: 8px 12px; font-size: 12px; color: var(--muted);
+      background: var(--bg); border-top: 1px solid var(--border);
+      font-family: monospace;
+    }
+    .status.ok { color: #166e51; background: #e7f5ee; }
+    .status.err { color: #a8122a; background: #fbe6e8; }
+    .log {
+      margin-top: 24px; background: #1a0e0c; color: #fde7e0;
+      padding: 16px; border-radius: 12px; font-family: monospace;
+      font-size: 11px; max-height: 200px; overflow: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Shaktipathlabs · Image Generator</h1>
+  <p class="sub">
+    Click "Generate all" to use Puter.js (free, no API key) to generate brand images via Gemini Nano Banana.
+    Each image will appear below — click "Download" individually, or click "Download all" once everything finishes.
+    Then move the PNGs into <code>public/generated/</code>.
+  </p>
+
+  <div class="controls">
+    <label>
+      Model:
+      <select id="model">
+        <option value="gemini-2.5-flash-image-preview" selected>Nano Banana (fast)</option>
+        <option value="gemini-3.1-flash-image-preview">Nano Banana 2</option>
+        <option value="gemini-3-pro-image-preview">Nano Banana Pro (highest quality)</option>
+      </select>
+    </label>
+    <button id="genAll" class="primary">→ Generate all</button>
+    <button id="dlAll" disabled>↓ Download all</button>
+  </div>
+
+  <div id="grid" class="grid"></div>
+  <div id="log" class="log">Ready.\n</div>
+
+  <script>
+    const BRAND_STYLE = `Editorial pathology / healthcare brand photography. Color palette: warm ivory background, deep crimson red, golden yellow accents. Professional, trustworthy, modern Indian healthcare aesthetic. Soft natural light, premium magazine quality, no text or watermarks. Authentic Indian patients and medical professionals.`;
+
+    const PROMPTS = [
+      { name: "hero-doctor.png", title: "Hero — Pathologist", prompt: `Photorealistic editorial portrait of a kind, smiling Indian female pathologist in her early 30s wearing a clean white lab coat, holding a tablet, in a modern bright lab. Confident, warm. ${BRAND_STYLE}` },
+      { name: "home-collection.png", title: "Home Collection", prompt: `Photorealistic warm scene: a uniformed Indian male phlebotomist in white coat gently collecting a blood sample from a smiling middle-aged Indian woman in her bright living room. Dignified, calm. ${BRAND_STYLE}` },
+      { name: "family-checkup.png", title: "Family Care", prompt: `Photorealistic warm portrait of an Indian three-generation family — grandmother, parents and teenage daughter — looking at a health report on a tablet, smiling. Soft window light, sofa, indoor home. ${BRAND_STYLE}` },
+      { name: "lab-tech.png", title: "Lab Tech (Detail)", prompt: `Photorealistic close-up of an Indian female lab technician's gloved hands placing a blood sample tube into a high-tech automated analyzer. Crisp focus on equipment, soft bokeh background. ${BRAND_STYLE}` },
+      { name: "senior-care.png", title: "Senior Care", prompt: `Photorealistic warm portrait of a young Indian phlebotomist in white coat helping an elderly Indian woman in her 70s wearing a sari, with a health checkup at her home. Tender, dignified, respectful. ${BRAND_STYLE}` },
+      { name: "report-app.png", title: "Mobile Report", prompt: `Photorealistic over-the-shoulder shot of an Indian young woman in a cafe looking at her smartphone showing a clean health report with charts. Warm afternoon sunlight. ${BRAND_STYLE}` },
+      { name: "lab-detail.png", title: "Lab Detail", prompt: `Photorealistic detail shot of a blood sample tube in a centrifuge rack, with subtle red liquid, scientific precision, soft natural lab lighting, shallow depth of field. ${BRAND_STYLE}` },
+      { name: "varanasi-ghats.png", title: "Varanasi (City)", prompt: `Photorealistic atmospheric early-morning photograph of the ghats of Varanasi, India. Soft golden sunrise, the Ganga river, ancient steps and buildings, peaceful spiritual atmosphere. Warm tones. No people in foreground.` },
+      { name: "pattern-medical.png", title: "Background Pattern", prompt: `Seamless tileable subtle background pattern of tiny minimalist line-art icons of medical droplets, microscopes and DNA helixes scattered evenly. Single color, very faint warm crimson on ivory background. Tiles perfectly. No outlines.` }
+    ];
+
+    const grid = document.getElementById('grid');
+    const log = document.getElementById('log');
+    const genAllBtn = document.getElementById('genAll');
+    const dlAllBtn = document.getElementById('dlAll');
+    const modelSel = document.getElementById('model');
+
+    function logMsg(msg) {
+      log.textContent += msg + '\n';
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // Build cards
+    PROMPTS.forEach((p) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.id = 'card-' + p.name;
+      card.innerHTML = `
+        <div class="preview" id="preview-${p.name}">— pending —</div>
+        <div class="meta">
+          <div class="filename">${p.name}</div>
+          <div class="name">${p.title}</div>
+          <div class="actions">
+            <button onclick="genOne('${p.name}')">↻ Regen</button>
+            <a id="dl-${p.name}" class="dl" download="${p.name}" style="pointer-events:none;opacity:0.4">↓ Download</a>
+          </div>
+        </div>
+        <div class="status" id="status-${p.name}">queued</div>
+      `;
+      grid.appendChild(card);
+    });
+
+    async function genOne(name) {
+      const prompt = PROMPTS.find(p => p.name === name);
+      if (!prompt) return;
+      const status = document.getElementById('status-' + name);
+      const preview = document.getElementById('preview-' + name);
+      const dl = document.getElementById('dl-' + name);
+
+      status.className = 'status';
+      status.textContent = 'generating...';
+      logMsg(`→ ${name}`);
+
+      try {
+        const result = await puter.ai.txt2img(prompt.prompt, { model: modelSel.value });
+        // result can be HTMLImageElement or { src }; handle both
+        const src = result?.src || (result instanceof HTMLImageElement ? result.src : null);
+        if (!src) throw new Error('No image src in response');
+
+        preview.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = src;
+        preview.appendChild(img);
+
+        dl.href = src;
+        dl.style.pointerEvents = 'auto';
+        dl.style.opacity = '1';
+
+        status.className = 'status ok';
+        status.textContent = '✓ ready';
+        logMsg(`✓ ${name}`);
+      } catch (e) {
+        status.className = 'status err';
+        status.textContent = '✗ ' + (e.message || 'error');
+        logMsg(`✗ ${name}: ${e.message || e}`);
+      }
+    }
+
+    genAllBtn.onclick = async () => {
+      genAllBtn.disabled = true;
+      logMsg('Starting batch generation...');
+      for (const p of PROMPTS) {
+        await genOne(p.name);
+      }
+      genAllBtn.disabled = false;
+      dlAllBtn.disabled = false;
+      logMsg('Batch complete.');
+    };
+
+    dlAllBtn.onclick = () => {
+      PROMPTS.forEach((p, i) => {
+        const dl = document.getElementById('dl-' + p.name);
+        if (dl.href && !dl.style.pointerEvents.includes('none')) {
+          setTimeout(() => dl.click(), i * 300);
+        }
+      });
+    };
+
+    // expose for inline onclick
+    window.genOne = genOne;
+  </script>
+</body>
+</html>
